@@ -125,11 +125,29 @@ function addAcq(){
 
 function vAltro(){return`<h1>Impostazioni</h1><p class="sub">I dati restano sul dispositivo.</p>
   <label>Ogni quanti giorni fai la spesa</label><input type="number" inputmode="numeric" min="1" value="${S.cycle}" onchange="S.cycle=Math.max(1,+this.value||7);save()">
-  <label>Copia di sicurezza</label><textarea id="bk" placeholder="Esporta per copiare i dati, incolla qui per importare"></textarea>
+  <label>Dati in formato JSON</label><div class="two"><button onclick="dlJSON()">Scarica JSON</button><button onclick="document.getElementById('fi').click()">Importa file</button></div><input id="fi" type="file" accept=".json,application/json" style="display:none" onchange="impFile(this)"><small id="xm" style="display:block;margin-top:6px"></small>
+  <label>Oppure copia e incolla</label><textarea id="bk" placeholder="Esporta per copiare i dati, incolla qui per importare"></textarea>
   <div class="two mt"><button onclick="exp()">Esporta</button><button onclick="imp()">Importa</button></div>
   <button class="d mt" style="width:100%" onclick="if(confirm('Cancellare tutti i dati?')){S={items:[],ev:[],cycle:7};save();R()}">Cancella tutto</button>`}
 function exp(){const t=document.getElementById('bk');t.value=JSON.stringify(S);t.select();try{navigator.clipboard.writeText(t.value)}catch(e){}}
 function imp(){try{const j=JSON.parse(document.getElementById('bk').value);if(j.items&&j.ev){S=j;save();R()}}catch(e){alert('Dati non validi')}}
+
+async function dlJSON(){
+  const d=new Date().toISOString().slice(0,10),name='chaiborg-dati-'+d+'.json',m=document.getElementById('xm');
+  const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});if(m)m.textContent='Esportato.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);if(m)m.textContent='File '+name+' scaricato.';
+}
+function impFile(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;const m=document.getElementById('xm');
+  const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);
+    if(!Array.isArray(j.items)||!Array.isArray(j.ev))throw 0;
+    if(!confirm('Sostituire i dati attuali con quelli del file?'))return;
+    S={items:j.items,ev:j.ev,cycle:j.cycle>0?j.cycle:7};save();R()}catch(e){if(m)m.textContent='File non valido.'}};
+  r.readAsText(f);inp.value='';
+}
 
 let edId=null;
 function openEd(id){edId=id;const it=S.items.find(x=>x.id===id);
